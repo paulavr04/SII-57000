@@ -32,6 +32,20 @@ Juego de tenis para dos jugadores con en el mismo teclado, escrito en C++ con Op
 1. En una terminal: `./logger` (siempre primero, porque crea la tubería).
 2. En otra terminal: `./tenis`.
 
+## Práctica 3: comunicación con fichero proyectado en memoria
+- Nuevo programa `bot` que controla automáticamente la raqueta del jugador 1.
+- El tenis crea el fichero `/tmp/datosBot` y lo proyecta en memoria con `mmap`;
+  el bot proyecta el mismo fichero, de modo que ambos comparten una estructura
+  `DatosMemCompartida` con la esfera, la raqueta 1 y la acción a realizar.
+- En cada ciclo, el tenis actualiza la esfera y la raqueta; el bot compara
+  sus alturas y decide la acción (1 subir, -1 bajar, 0 nada), que el tenis aplica.
+- El jugador 2 se sigue controlando con `o` y `l`.
+
+### Ejecución
+1. `./logger` (primero, crea la FIFO).
+2. `./tenis` (crea el fichero compartido).
+3. `./bot` (en una tercera terminal). Se cierra con Ctrl+C al terminar el juego.
+
 ## Autora
 
 Paula Verdejo Rodríguez
