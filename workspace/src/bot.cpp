@@ -33,7 +33,10 @@ int main(int argc,char* argv[])
 	while(1)
 	{
 		usleep(25000);
-				float centroRaqueta = (dat->raqueta1.y1 + dat->raqueta1.y2) / 2;
+		if (dat->fin == 1)
+			break; //tenis finalizado, salir del while
+			
+		float centroRaqueta = (dat->raqueta1.y1 + dat->raqueta1.y2) / 2;
 
 		if (dat->esfera.centro.y > centroRaqueta + 0.1f)
 			dat->accion = 1;      // la pelota está más arriba: subir
@@ -43,5 +46,6 @@ int main(int argc,char* argv[])
 			dat->accion = 0;      // está a la altura: quedarse quieta
 		
 	}
+	munmap(dat, sizeof(DatosMemCompartida));
 	return 0;
 }

@@ -27,7 +27,9 @@ CMundo::~CMundo()
 {
 	if (fd_logger >= 0)
 		close(fd_logger);
+	pdatos->fin = 1; //tenis finalizado
 	munmap(pdatos, sizeof(DatosMemCompartida));
+	
 }
 
 void CMundo::InitGL()
@@ -247,5 +249,6 @@ void CMundo::Init()
 	}
 	close(fd);
 	pdatos->accion = 0;
+	pdatos->fin = 0;
 	
 }
