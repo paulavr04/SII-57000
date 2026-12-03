@@ -14,6 +14,7 @@
 
 #include "Esfera.h"
 #include "Raqueta.h"
+#include <pthread.h>
 
 
 class CMundo  
@@ -40,6 +41,10 @@ public:
 	
 	int fd_logger;
 	int fd_coordenadas;   // tuberia servidor -> cliente (coordenadas)
+	int fd_teclas;        // tuberia cliente -> servidor (teclas)
+	pthread_t thid1;      // hilo que recibe las teclas del cliente
+
+	void RecibeComandosJugador();
 };
 
 #endif // !defined(AFX_MUNDO_H__9510340A_3D75_485F_93DC_302A43B8039A__INCLUDED_)

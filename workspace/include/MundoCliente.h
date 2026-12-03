@@ -42,6 +42,7 @@ public:
 	DatosMemCompartida* pdatos;   // puntero a la memoria compartida con el bot
 	
 	int fd_coordenadas;   // tuberia servidor -> cliente (coordenadas)
+	int fd_teclas; // tuberia cliente -> servidor (teclas)
 };
 
 #endif // !defined(AFX_MUNDO_H__9510340A_3D75_485F_93DC_302A43B8039A__INCLUDED_)

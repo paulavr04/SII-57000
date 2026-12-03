@@ -13,6 +13,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/stat.h>
+#include <pthread.h>
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -29,6 +30,7 @@ CMundo::~CMundo()
 		close(fd_logger);
 	close (fd_coordenadas);
 	unlink("/tmp/FIFO_COORDENADAS"); //el servidor borra la tubería al igual que la crea
+	close (fd_teclas);
 	
 }
 
@@ -193,6 +195,13 @@ void CMundo::OnKeyboardDown(unsigned char key, int x, int y)
 	}
 }
 
+void* hilo_comandos(void* d)
+{
+	CMundo* p = (CMundo*) d;
+	p->RecibeComandosJugador();
+	return NULL;
+}
+
 void CMundo::Init()
 {
 	Plano p;
@@ -246,4 +255,34 @@ void CMundo::Init()
 		exit(1);
 	}
 	
+	// Tuberia de teclas (cliente -> servidor): la crea el cliente
+	fd_teclas = open("/tmp/FIFO_TECLAS", O_RDONLY);
+	if (fd_teclas < 0)
+	{
+		perror("No puede abrirse el FIFO de teclas");
+		exit(1);
+	}
+
+	// Hilo que se queda esperando las teclas del cliente
+	pthread_create(&thid1, NULL, hilo_comandos, this);
+	
 }
+
+void CMundo::RecibeComandosJugador()
+{
+	while (1)
+	{
+		usleep(10);
+		char cad[100];
+		if (read(fd_teclas, cad, sizeof(cad)) <= 0)
+			break;               // el cliente ha cerrado la tuberia
+		unsigned char key;
+		sscanf(cad, "%c", &key);
+		if (key == 's') jugador1.velocidad.y = -4;
+		if (key == 'w') jugador1.velocidad.y = 4;
+		if (key == 'l') jugador2.velocidad.y = -4;
+		if (key == 'o') jugador2.velocidad.y = 4;
+	}
+}
+
+

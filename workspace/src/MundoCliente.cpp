@@ -13,6 +13,9 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
+#include <signal.h>
+
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -27,6 +30,8 @@ CMundo::~CMundo()
 {
 	
 	close(fd_coordenadas);
+	close (fd_teclas);
+	unlink("/tmp/FIFO_TECLAS");
 	pdatos->fin = 1; //tenis finalizado
 	munmap(pdatos, sizeof(DatosMemCompartida));
 	
@@ -145,18 +150,11 @@ void CMundo::OnTimer(int value)
 
 void CMundo::OnKeyboardDown(unsigned char key, int x, int y)
 {
-	switch(key)
-	{
-//	case 'a':jugador1.velocidad.x=-1;break;
-//	case 'd':jugador1.velocidad.x=1;break;
-	case 's':jugador1.velocidad.y=-4;break;
-	case 'w':jugador1.velocidad.y=4;break;
-	case 'l':jugador2.velocidad.y=-4;break;
-	case 'o':jugador2.velocidad.y=4;break;
-
-	}
+	// Enviar la tecla pulsada al servidor
+	char cad[100];
+	sprintf(cad, "%c", key);
+	write(fd_teclas, cad, sizeof(cad));
 }
-
 void CMundo::Init()
 {
 	Plano p;
@@ -191,6 +189,19 @@ void CMundo::Init()
 	puntos1 = 0;
 	puntos2 = 0;
 
+	// Si el servidor termina, escribir en la tuberia de teclas no debe matar al cliente
+	signal(SIGPIPE, SIG_IGN);
+
+	// Tuberia de teclas (cliente -> servidor): la crea el cliente.
+	// Se crea ANTES de abrir la de coordenadas, para que ya exista
+	// cuando el servidor intente abrirla.
+	unlink("/tmp/FIFO_TECLAS");
+	if (mkfifo("/tmp/FIFO_TECLAS", 0600) < 0)
+	{
+		perror("No puede crearse el FIFO de teclas");
+		exit(1);
+	}
+
 	// Tuberia de coordenadas (servidor -> cliente): la crea el servidor
 	fd_coordenadas = open("/tmp/FIFO_COORDENADAS", O_RDONLY);
 	if (fd_coordenadas < 0)
@@ -198,6 +209,14 @@ void CMundo::Init()
 		perror("No puede abrirse el FIFO de coordenadas");
 		exit(1);
 	}
+
+	fd_teclas = open("/tmp/FIFO_TECLAS", O_WRONLY);
+	if (fd_teclas < 0)
+	{
+		perror("No puede abrirse el FIFO de teclas");
+		exit(1);
+	}
+
 		
 	// Fichero proyectado en memoria para comunicarse con el bot
 	int fd = open("/tmp/datosBot", O_RDWR | O_CREAT | O_TRUNC, 0666);
