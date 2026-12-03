@@ -46,6 +46,23 @@ Juego de tenis para dos jugadores con en el mismo teclado, escrito en C++ con Op
 2. `./tenis` (crea el fichero compartido).
 3. `./bot` (en una tercera terminal). Se cierra con Ctrl+C al terminar el juego.
 
+## Práctica 4: cliente/servidor con FIFOs e hilos
+- El tenis se divide en dos programas: `servidor`, que calcula el juego y se
+  comunica con el logger, y `cliente`, desde el que se juega y que se comunica con el bot.
+- El servidor envía al cliente, en cada ciclo, las coordenadas de la pelota,
+  las raquetas y los puntos por la FIFO `/tmp/FIFO_COORDENADAS`.
+- El cliente envía al servidor las teclas pulsadas por la FIFO `/tmp/FIFO_TECLAS`.
+- El servidor recibe las teclas en un hilo aparte (`pthread`), para que la
+  espera del `read` no bloquee el juego.
+- Al llegar a 3 puntos terminan los cuatro programas.
+
+### Ejecución (en este orden, cada uno en una terminal)
+1. `./logger`
+2. `./servidor`
+3. `./cliente` (se juega desde esta ventana: `o` y `l`)
+4. `./bot` (controla la raqueta izquierda)
+
+
 ## Autora
 
 Paula Verdejo Rodríguez
