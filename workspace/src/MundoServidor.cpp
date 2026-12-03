@@ -12,7 +12,7 @@
 
 #include <fcntl.h>
 #include <unistd.h>
-#include <sys/mman.h>
+#include <sys/stat.h>
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -27,8 +27,8 @@ CMundo::~CMundo()
 {
 	if (fd_logger >= 0)
 		close(fd_logger);
-	pdatos->fin = 1; //tenis finalizado
-	munmap(pdatos, sizeof(DatosMemCompartida));
+	close (fd_coordenadas);
+	unlink("/tmp/FIFO_COORDENADAS"); //el servidor borra la tubería al igual que la crea
 	
 }
 
@@ -162,23 +162,21 @@ void CMundo::OnTimer(int value)
 			write(fd_logger, buffer, sizeof(buffer));
 	}
 	
-	// Comunicacion con el bot
-	pdatos->esfera = esfera;
-	pdatos->raqueta1 = jugador1;
-
-	if (pdatos->accion == 1)
-		OnKeyboardDown('w', 0, 0);
-	else if (pdatos->accion == -1)
-		OnKeyboardDown('s', 0, 0);
-	else
-		jugador1.velocidad.y = 0;
-
+	// Enviar las coordenadas al cliente
+	char cad[200];
+	sprintf(cad, "%f %f %f %f %f %f %f %f %f %f %d %d",
+		esfera.centro.x, esfera.centro.y,
+		jugador1.x1, jugador1.y1, jugador1.x2, jugador1.y2,
+		jugador2.x1, jugador2.y1, jugador2.x2, jugador2.y2,
+		puntos1, puntos2);
+	write(fd_coordenadas, cad, sizeof(cad));
 
 	if (puntos1 >= 3 || puntos2 >= 3)
 	{
 		exit(0);
 	}
-
+	
+	
 }
 
 void CMundo::OnKeyboardDown(unsigned char key, int x, int y)
@@ -233,22 +231,19 @@ void CMundo::Init()
 	if (fd_logger < 0)
 		perror("No puede abrirse el FIFO del logger");
 		
-	// Fichero proyectado en memoria para comunicarse con el bot
-	int fd = open("/tmp/datosBot", O_RDWR | O_CREAT | O_TRUNC, 0666);
-	if (fd < 0)
+	
+	// Tuberia de coordenadas (servidor -> cliente): la crea el servidor
+	unlink("/tmp/FIFO_COORDENADAS");
+	if (mkfifo("/tmp/FIFO_COORDENADAS", 0600) < 0)
 	{
-		perror("Error al crear el fichero compartido");
+		perror("No puede crearse el FIFO de coordenadas");
 		exit(1);
 	}
-	ftruncate(fd, sizeof(DatosMemCompartida));
-	pdatos = (DatosMemCompartida*)mmap(NULL, sizeof(DatosMemCompartida), PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-	if (pdatos == MAP_FAILED)
+	fd_coordenadas = open("/tmp/FIFO_COORDENADAS", O_WRONLY);
+	if (fd_coordenadas < 0)
 	{
-		perror("Error en la proyeccion mmap");
+		perror("No puede abrirse el FIFO de coordenadas");
 		exit(1);
 	}
-	close(fd);
-	pdatos->accion = 0;
-	pdatos->fin = 0;
 	
 }

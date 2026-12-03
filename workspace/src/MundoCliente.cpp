@@ -2,7 +2,7 @@
 //
 //////////////////////////////////////////////////////////////////////
 #include <fstream>
-#include "MundoServidor.h"
+#include "MundoCliente.h"
 #include "glut.h"
 
 #include <stdlib.h>
@@ -25,8 +25,8 @@ CMundo::CMundo()
 
 CMundo::~CMundo()
 {
-	if (fd_logger >= 0)
-		close(fd_logger);
+	
+	close(fd_coordenadas);
 	pdatos->fin = 1; //tenis finalizado
 	munmap(pdatos, sizeof(DatosMemCompartida));
 	
@@ -122,46 +122,17 @@ void CMundo::OnDraw()
 }
 
 void CMundo::OnTimer(int value)
-{	
-	jugador1.Mueve(0.025f);
-	jugador2.Mueve(0.025f);
-	esfera.Mueve(0.025f);
-	int i;
-	for(i=0;i<paredes.size();i++)
-	{
-		paredes[i].Rebota(esfera);
-		paredes[i].Rebota(jugador1);
-		paredes[i].Rebota(jugador2);
-	}
+{
+	// Recibir las coordenadas del servidor
+	char cad[200];
+	if (read(fd_coordenadas, cad, sizeof(cad)) <= 0)
+		exit(0);             // el servidor ha terminado
+	sscanf(cad, "%f %f %f %f %f %f %f %f %f %f %d %d",
+		&esfera.centro.x, &esfera.centro.y,
+		&jugador1.x1, &jugador1.y1, &jugador1.x2, &jugador1.y2,
+		&jugador2.x1, &jugador2.y1, &jugador2.x2, &jugador2.y2,
+		&puntos1, &puntos2);
 
-	jugador1.Rebota(esfera);
-	jugador2.Rebota(esfera);
-	if(fondo_izq.Rebota(esfera))
-	{
-		esfera.centro.x=0;
-		esfera.centro.y=rand()/(float)RAND_MAX;
-		esfera.velocidad.x=2+2*rand()/(float)RAND_MAX;
-		esfera.velocidad.y=2+2*rand()/(float)RAND_MAX;
-		puntos2++;
-		char buffer[1024];
-		sprintf(buffer, "Jugador 2 marca 1 punto, total de puntos: %d", puntos2);
-		if (fd_logger >= 0)
-			write(fd_logger, buffer, sizeof(buffer));
-	}
-
-	if(fondo_dcho.Rebota(esfera))
-	{
-		esfera.centro.x=0;
-		esfera.centro.y=rand()/(float)RAND_MAX;
-		esfera.velocidad.x=-2-2*rand()/(float)RAND_MAX;
-		esfera.velocidad.y=-2-2*rand()/(float)RAND_MAX;
-		puntos1++;
-		char buffer[1024];
-		sprintf(buffer, "Jugador 1 marca 1 punto, total de puntos: %d", puntos1);
-		if (fd_logger >= 0)
-			write(fd_logger, buffer, sizeof(buffer));
-	}
-	
 	// Comunicacion con el bot
 	pdatos->esfera = esfera;
 	pdatos->raqueta1 = jugador1;
@@ -170,15 +141,6 @@ void CMundo::OnTimer(int value)
 		OnKeyboardDown('w', 0, 0);
 	else if (pdatos->accion == -1)
 		OnKeyboardDown('s', 0, 0);
-	else
-		jugador1.velocidad.y = 0;
-
-
-	if (puntos1 >= 3 || puntos2 >= 3)
-	{
-		exit(0);
-	}
-
 }
 
 void CMundo::OnKeyboardDown(unsigned char key, int x, int y)
@@ -229,9 +191,13 @@ void CMundo::Init()
 	puntos1 = 0;
 	puntos2 = 0;
 
-	fd_logger = open("/tmp/FIFO_LOGGER", O_WRONLY);
-	if (fd_logger < 0)
-		perror("No puede abrirse el FIFO del logger");
+	// Tuberia de coordenadas (servidor -> cliente): la crea el servidor
+	fd_coordenadas = open("/tmp/FIFO_COORDENADAS", O_RDONLY);
+	if (fd_coordenadas < 0)
+	{
+		perror("No puede abrirse el FIFO de coordenadas");
+		exit(1);
+	}
 		
 	// Fichero proyectado en memoria para comunicarse con el bot
 	int fd = open("/tmp/datosBot", O_RDWR | O_CREAT | O_TRUNC, 0666);
