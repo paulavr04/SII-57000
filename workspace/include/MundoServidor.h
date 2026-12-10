@@ -16,6 +16,8 @@
 #include "Esfera.h"
 #include "Raqueta.h"
 #include <pthread.h>
+#include <string>
+
 
 
 class CMundo  
@@ -41,11 +43,14 @@ public:
 	int puntos2;
 	
 	int fd_logger;
-	Socket s_conexion;      // socket para aceptar la conexion del cliente
-	Socket s_comunicacion;  // socket para hablar con el cliente
-	pthread_t thid1;        // hilo que recibe las teclas del cliente
 
-	void RecibeComandosJugador();
+	Socket s_conexion;                  // socket para aceptar conexiones
+	std::vector<Socket> conexiones;     // un socket por cada cliente
+	std::vector<std::string> nombres;   // el nombre de cada cliente
+	pthread_t thid_conexiones;          // hilo que acepta clientes
+
+	void GestionaConexiones();
+	void RecibeComandosJugador(int indice);
 };
 
 #endif // !defined(AFX_MUNDO_H__9510340A_3D75_485F_93DC_302A43B8039A__INCLUDED_)

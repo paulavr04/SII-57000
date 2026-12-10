@@ -14,6 +14,7 @@
 #include <unistd.h>
 #include <sys/stat.h>
 #include <pthread.h>
+#include <signal.h>
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -28,12 +29,9 @@ CMundo::~CMundo()
 {
 	if (fd_logger >= 0)
 		close(fd_logger);
-	/*close (fd_coordenadas);
-	unlink("/tmp/FIFO_COORDENADAS"); //el servidor borra la tubería al igual que la crea
-	close (fd_teclas);*/
-	s_comunicacion.Close();
+	for (int i = 0; i < conexiones.size(); i++)
+		conexiones[i].Close();
 	s_conexion.Close();
-	
 }
 
 void CMundo::InitGL()
@@ -127,6 +125,9 @@ void CMundo::OnDraw()
 
 void CMundo::OnTimer(int value)
 {	
+	// Mientras no haya ningun cliente conectado, juego en pausa
+	if (conexiones.size()==0)
+		return;
 	jugador1.Mueve(0.025f);
 	jugador2.Mueve(0.025f);
 	esfera.Mueve(0.025f);
@@ -175,7 +176,10 @@ void CMundo::OnTimer(int value)
 		puntos1, puntos2);
 	//write(fd_coordenadas, cad, sizeof(cad));
 	
-	s_comunicacion.Send(cad, sizeof(cad));
+	//s_comunicacion.Send(cad, sizeof(cad));
+	
+	for (int i = 0; i < conexiones.size(); i++)
+		conexiones[i].Send(cad, sizeof(cad));
 
 	if (puntos1 >= 3 || puntos2 >= 3)
 	{
@@ -199,10 +203,25 @@ void CMundo::OnKeyboardDown(unsigned char key, int x, int y)
 	}
 }
 
+// Datos que necesita cada hilo de comandos: el mundo y el indice del cliente
+struct DatosHilo
+{
+	CMundo* mundo;
+	int indice;
+};
+
 void* hilo_comandos(void* d)
 {
+	DatosHilo* datos = (DatosHilo*) d;
+	datos->mundo->RecibeComandosJugador(datos->indice);
+	delete datos;
+	return NULL;
+}
+
+void* hilo_conexiones(void* d)
+{
 	CMundo* p = (CMundo*) d;
-	p->RecibeComandosJugador();
+	p->GestionaConexiones();
 	return NULL;
 }
 
@@ -253,36 +272,69 @@ void CMundo::Init()
 		exit(1);
 	}
 
-	// Espera a que se conecte el cliente (bloqueante)
-	s_comunicacion = s_conexion.Accept();
+	// Si un cliente se desconecta, enviarle datos no debe matar al servidor
+	signal(SIGPIPE, SIG_IGN);
 
-	// Recibe el nombre del cliente y lo muestra
-	char nombre[100];
-	s_comunicacion.Receive(nombre, sizeof(nombre));
-	printf("Se ha conectado el cliente: %s\n", nombre);
+	// Reservar sitio para 10 clientes, para que el vector no se mueva de memoria
+	// mientras los otros hilos lo estan usando
+	conexiones.reserve(10);
+	nombres.reserve(10);
 
-	
-	// Hilo que se queda esperando las teclas del cliente
-	pthread_create(&thid1, NULL, hilo_comandos, this);
+	// Hilo que se queda aceptando clientes
+	pthread_create(&thid_conexiones, NULL, hilo_conexiones, this);
 	
 }
 
-void CMundo::RecibeComandosJugador()
+void CMundo::GestionaConexiones()
+{
+	while (1)
+	{
+		// Espera a que se conecte un cliente (bloqueante)
+		Socket s = s_conexion.Accept();
+
+		// Recibe su nombre
+		char nombre[100];
+		if (s.Receive(nombre, sizeof(nombre)) <= 0)
+			continue;
+
+		// Guarda su socket y su nombre
+		conexiones.push_back(s);
+		nombres.push_back(nombre);
+		int indice = conexiones.size() - 1;
+		printf("Se ha conectado el cliente %d: %s\n", indice + 1, nombre);
+
+		// Crea un hilo para recibir sus teclas
+		DatosHilo* datos = new DatosHilo;
+		datos->mundo = this;
+		datos->indice = indice;
+		pthread_t th;
+		pthread_create(&th, NULL, hilo_comandos, datos);
+	}
+}
+
+void CMundo::RecibeComandosJugador(int indice)
 {
 	while (1)
 	{
 		usleep(10);
 		char cad[100];
-		//if (read(fd_teclas, cad, sizeof(cad)) <= 0)
-		if (s_comunicacion.Receive(cad, sizeof(cad)) <= 0)
-			break;               // el cliente ha cerrado la conexion          
+		if (conexiones[indice].Receive(cad, sizeof(cad)) <= 0)
+			break;               // el cliente se ha desconectado
 		unsigned char key;
 		sscanf(cad, "%c", &key);
-		if (key == 's') jugador1.velocidad.y = -4;
-		if (key == 'w') jugador1.velocidad.y = 4;
-		if (key == 'l') jugador2.velocidad.y = -4;
-		if (key == 'o') jugador2.velocidad.y = 4;
+
+		// El cliente 1 maneja la raqueta izquierda y el cliente 2 la derecha.
+		// Cada uno puede usar w/s u o/l.
+		Raqueta* raqueta;
+		if (indice == 0)
+			raqueta = &jugador1;
+		else if (indice == 1)
+			raqueta = &jugador2;
+		else
+			continue;            // a partir del tercero, solo miran
+
+		if (key == 'w' || key == 'o') raqueta->velocidad.y = 4;
+		if (key == 's' || key == 'l') raqueta->velocidad.y = -4;
 	}
 }
-
 
