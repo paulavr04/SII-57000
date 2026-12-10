@@ -62,6 +62,24 @@ Juego de tenis para dos jugadores con en el mismo teclado, escrito en C++ con Op
 3. `./cliente` (se juega desde esta ventana: `o` y `l`)
 4. `./bot` (controla la raqueta izquierda)
 
+## Práctica 5: comunicación por sockets
+- Las tuberías entre cliente y servidor se sustituyen por un socket TCP
+  (clase `Socket`), por el que viajan las coordenadas y las teclas.
+- El cliente pide un nombre por teclado, se conecta al servidor
+  (127.0.0.1, puerto 12000) y le envía su nombre.
+- Versión concurrente: el servidor acepta varios clientes en un hilo propio
+  (`GestionaConexiones`) y crea un hilo por cliente para recibir sus teclas.
+  El cliente 1 maneja la raqueta izquierda y el cliente 2 la derecha.
+- El juego está en pausa hasta que se conecta el primer cliente.
+- El logger y el bot siguen funcionando como en las prácticas anteriores
+  (el bot, con un solo cliente en la misma máquina).
+
+### Ejecución
+1. `./logger`
+2. `./servidor`
+3. `./cliente` (se pide el nombre); para jugar dos, otro `./cliente`
+4. `./bot` (opcional, con un solo cliente)
+
 
 ## Autora
 
