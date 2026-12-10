@@ -28,9 +28,11 @@ CMundo::~CMundo()
 {
 	if (fd_logger >= 0)
 		close(fd_logger);
-	close (fd_coordenadas);
+	/*close (fd_coordenadas);
 	unlink("/tmp/FIFO_COORDENADAS"); //el servidor borra la tubería al igual que la crea
-	close (fd_teclas);
+	close (fd_teclas);*/
+	s_comunicacion.Close();
+	s_conexion.Close();
 	
 }
 
@@ -171,7 +173,9 @@ void CMundo::OnTimer(int value)
 		jugador1.x1, jugador1.y1, jugador1.x2, jugador1.y2,
 		jugador2.x1, jugador2.y1, jugador2.x2, jugador2.y2,
 		puntos1, puntos2);
-	write(fd_coordenadas, cad, sizeof(cad));
+	//write(fd_coordenadas, cad, sizeof(cad));
+	
+	s_comunicacion.Send(cad, sizeof(cad));
 
 	if (puntos1 >= 3 || puntos2 >= 3)
 	{
@@ -241,28 +245,23 @@ void CMundo::Init()
 		perror("No puede abrirse el FIFO del logger");
 		
 	
-	// Tuberia de coordenadas (servidor -> cliente): la crea el servidor
-	unlink("/tmp/FIFO_COORDENADAS");
-	if (mkfifo("/tmp/FIFO_COORDENADAS", 0600) < 0)
+	// Socket de conexion: se enlaza a la IP y el puerto del servidor y escucha
+	char ip[] = "127.0.0.1";
+	if (s_conexion.InitServer(ip, 12000) < 0)
 	{
-		perror("No puede crearse el FIFO de coordenadas");
-		exit(1);
-	}
-	fd_coordenadas = open("/tmp/FIFO_COORDENADAS", O_WRONLY);
-	if (fd_coordenadas < 0)
-	{
-		perror("No puede abrirse el FIFO de coordenadas");
-		exit(1);
-	}
-	
-	// Tuberia de teclas (cliente -> servidor): la crea el cliente
-	fd_teclas = open("/tmp/FIFO_TECLAS", O_RDONLY);
-	if (fd_teclas < 0)
-	{
-		perror("No puede abrirse el FIFO de teclas");
+		printf("Error al iniciar el servidor\n");
 		exit(1);
 	}
 
+	// Espera a que se conecte el cliente (bloqueante)
+	s_comunicacion = s_conexion.Accept();
+
+	// Recibe el nombre del cliente y lo muestra
+	char nombre[100];
+	s_comunicacion.Receive(nombre, sizeof(nombre));
+	printf("Se ha conectado el cliente: %s\n", nombre);
+
+	
 	// Hilo que se queda esperando las teclas del cliente
 	pthread_create(&thid1, NULL, hilo_comandos, this);
 	
@@ -274,8 +273,9 @@ void CMundo::RecibeComandosJugador()
 	{
 		usleep(10);
 		char cad[100];
-		if (read(fd_teclas, cad, sizeof(cad)) <= 0)
-			break;               // el cliente ha cerrado la tuberia
+		//if (read(fd_teclas, cad, sizeof(cad)) <= 0)
+		if (s_comunicacion.Receive(cad, sizeof(cad)) <= 0)
+			break;               // el cliente ha cerrado la conexion          
 		unsigned char key;
 		sscanf(cad, "%c", &key);
 		if (key == 's') jugador1.velocidad.y = -4;

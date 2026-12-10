@@ -7,6 +7,7 @@
 
 #include <vector>
 #include "Plano.h"
+#include "Socket.h"
 
 #if _MSC_VER > 1000
 #pragma once
@@ -40,9 +41,9 @@ public:
 	int puntos2;
 	
 	int fd_logger;
-	int fd_coordenadas;   // tuberia servidor -> cliente (coordenadas)
-	int fd_teclas;        // tuberia cliente -> servidor (teclas)
-	pthread_t thid1;      // hilo que recibe las teclas del cliente
+	Socket s_conexion;      // socket para aceptar la conexion del cliente
+	Socket s_comunicacion;  // socket para hablar con el cliente
+	pthread_t thid1;        // hilo que recibe las teclas del cliente
 
 	void RecibeComandosJugador();
 };

@@ -29,9 +29,10 @@ CMundo::CMundo()
 CMundo::~CMundo()
 {
 	
-	close(fd_coordenadas);
+	/*close(fd_coordenadas);
 	close (fd_teclas);
-	unlink("/tmp/FIFO_TECLAS");
+	unlink("/tmp/FIFO_TECLAS");*/
+	s_comunicacion.Close();
 	pdatos->fin = 1; //tenis finalizado
 	munmap(pdatos, sizeof(DatosMemCompartida));
 	
@@ -130,7 +131,10 @@ void CMundo::OnTimer(int value)
 {
 	// Recibir las coordenadas del servidor
 	char cad[200];
-	if (read(fd_coordenadas, cad, sizeof(cad)) <= 0)
+	/*if (read(fd_coordenadas, cad, sizeof(cad)) <= 0)
+		exit(0);             // el servidor ha terminado
+	*/
+	if (s_comunicacion.Receive(cad, sizeof(cad)) <= 0)
 		exit(0);             // el servidor ha terminado
 	sscanf(cad, "%f %f %f %f %f %f %f %f %f %f %d %d",
 		&esfera.centro.x, &esfera.centro.y,
@@ -153,7 +157,8 @@ void CMundo::OnKeyboardDown(unsigned char key, int x, int y)
 	// Enviar la tecla pulsada al servidor
 	char cad[100];
 	sprintf(cad, "%c", key);
-	write(fd_teclas, cad, sizeof(cad));
+	//write(fd_teclas, cad, sizeof(cad));
+	s_comunicacion.Send(cad, sizeof(cad));
 }
 void CMundo::Init()
 {
@@ -189,33 +194,27 @@ void CMundo::Init()
 	puntos1 = 0;
 	puntos2 = 0;
 
-	// Si el servidor termina, escribir en la tuberia de teclas no debe matar al cliente
+	// Si el servidor termina, escribir en el socket no debe matar al cliente
 	signal(SIGPIPE, SIG_IGN);
 
-	// Tuberia de teclas (cliente -> servidor): la crea el cliente.
-	// Se crea ANTES de abrir la de coordenadas, para que ya exista
-	// cuando el servidor intente abrirla.
-	unlink("/tmp/FIFO_TECLAS");
-	if (mkfifo("/tmp/FIFO_TECLAS", 0600) < 0)
+	// Pedir el nombre del jugador por teclado
+	char nombre[100];
+	printf("Introduce tu nombre: ");
+	fflush(stdout);
+	scanf("%99s", nombre);
+
+	// Conectarse al servidor
+	char ip[] = "127.0.0.1";
+	if (s_comunicacion.Connect(ip, 12000) < 0)
 	{
-		perror("No puede crearse el FIFO de teclas");
+		printf("No se ha podido conectar con el servidor\n");
 		exit(1);
 	}
 
-	// Tuberia de coordenadas (servidor -> cliente): la crea el servidor
-	fd_coordenadas = open("/tmp/FIFO_COORDENADAS", O_RDONLY);
-	if (fd_coordenadas < 0)
-	{
-		perror("No puede abrirse el FIFO de coordenadas");
-		exit(1);
-	}
+	// Enviar el nombre al servidor
+	s_comunicacion.Send(nombre, sizeof(nombre));
 
-	fd_teclas = open("/tmp/FIFO_TECLAS", O_WRONLY);
-	if (fd_teclas < 0)
-	{
-		perror("No puede abrirse el FIFO de teclas");
-		exit(1);
-	}
+	
 
 		
 	// Fichero proyectado en memoria para comunicarse con el bot
